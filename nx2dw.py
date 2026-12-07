@@ -43,21 +43,32 @@ class nx2dw:
 
     def _get_node_data(self, G, layout):
         node_group = nx.get_node_attributes(G, "node_group")
+        node_size = nx.get_node_attributes(G, "node_size")
+        if node_size:
+            missing = [node_id for node_id in layout if node_id not in node_size]
+            if missing:
+                raise ValueError(
+                    f"some nodes have a node_size attribute, but these don't: {missing}"
+                )
 
         header_line = "node_id,&nbsp;,&nbsp;&nbsp;"  # encode label x and y as empty spaces to avoid showing axis labels
         if node_group:
             header_line += ",group"
+        if node_size:
+            header_line += ",size"
 
         def get_node_row(node_id, position):
             row = f"{node_id.replace(',', '&#44;')},{position[0] * self.SCALE_FACTOR},{position[1] * self.SCALE_FACTOR}"
             if node_group:
                 row += f",{str(node_group.get(node_id, '')).replace(',', '&#44;')}"
+            if node_size:
+                row += f",{node_size[node_id]}"
             return row
 
         node_data = header_line + "\n" + "\n".join(
             [get_node_row(node_id, position) for node_id, position in layout.items()]
         )
-        return node_data, bool(node_group)
+        return node_data, bool(node_group), bool(node_size)
 
     def _get_edge_data(
         self, G, layout, default_edge_color, default_edge_opacity, default_edge_width
@@ -128,7 +139,7 @@ class nx2dw:
         x_min, x_max = min(x_values), max(x_values)
         y_min, y_max = min(y_values), max(y_values)
 
-        node_data, has_groups = self._get_node_data(G, layout)
+        node_data, has_groups, has_sizes = self._get_node_data(G, layout)
 
         edge_data = self._get_edge_data(
             G, layout, default_edge_color, default_edge_opacity, default_edge_width
@@ -145,7 +156,7 @@ class nx2dw:
             "y_max": float((y_max + y_padding) * self.SCALE_FACTOR),
         }
 
-        return node_data, has_groups, edge_data, boundaries
+        return node_data, has_groups, has_sizes, edge_data, boundaries
 
     def create_datawrapper_graph(
         self,
@@ -160,7 +171,7 @@ class nx2dw:
         default_edge_width=4,
     ):
 
-        node_data, has_groups, edge_data, boundaries = self._compute_graph_layout_data(
+        node_data, has_groups, has_sizes, edge_data, boundaries = self._compute_graph_layout_data(
             G, layout_algorithm, default_edge_color, default_edge_opacity, default_edge_width
         )
 
@@ -177,6 +188,13 @@ class nx2dw:
                 "color-category": {"map": node_color},
                 "show-color-key": True,
             }
+
+        # node_size is the size of every node, or, if the nodes have a "node_size"
+        # attribute, the size of the largest one: the others are scaled down by their value
+        size_settings = {"fixed-size": node_size}
+        if has_sizes:
+            axes["size"] = "size"
+            size_settings = {"size": "dynamic", "max-size": node_size}
 
         chart_info = self._create_chart(
             title=title,
@@ -202,7 +220,6 @@ class nx2dw:
                     "y-grid": "off",
                     "x-grid-lines": "off",
                     "y-grid-lines": "off",
-                    "fixed-size": node_size,
                     "plotHeightFixed": 600,
                     "tooltip": {
                         "body": "",
@@ -212,6 +229,7 @@ class nx2dw:
                     },
                     "auto-labels": True,
                     **color_settings,
+                    **size_settings,
                 },
                 "axes": axes,
             },

@@ -103,6 +103,45 @@ def test_group_colors_without_groups_raises(created_charts):
         nx2dw().create_datawrapper_graph(nx.relabel_nodes(nx.path_graph(3), str), node_color={"A": "#000"})
 
 
+def test_fixed_node_size(created_charts):
+    nx2dw().create_datawrapper_graph(grouped_graph(), node_size=12)
+    chart = created_charts[0]
+    assert chart["metadata"]["visualize"]["fixed-size"] == 12
+    assert "size" not in chart["metadata"]["visualize"]
+    assert "size" not in chart["metadata"]["axes"]
+
+
+def test_node_sizes(created_charts):
+    G = grouped_graph()
+    sizes = {"Luke": 30, "Leia": 20, "Darth Vader": 12.5}
+    nx.set_node_attributes(G, sizes, "node_size")
+    nx2dw().create_datawrapper_graph(G, node_size=25)
+    chart = created_charts[0]
+    header, rows = node_rows(chart["data"])
+    assert header.endswith(",group,size")
+    assert {row[0]: float(row[4]) for row in rows} == sizes
+    assert chart["metadata"]["axes"]["size"] == "size"
+    assert chart["metadata"]["visualize"]["size"] == "dynamic"
+    assert chart["metadata"]["visualize"]["max-size"] == 25
+    assert "fixed-size" not in chart["metadata"]["visualize"]
+
+
+def test_node_sizes_without_groups(created_charts):
+    G = nx.relabel_nodes(nx.path_graph(3), str)
+    nx.set_node_attributes(G, {"0": 1, "1": 2, "2": 3}, "node_size")
+    nx2dw().create_datawrapper_graph(G)
+    header, rows = node_rows(created_charts[0]["data"])
+    assert header.endswith(",size") and not header.endswith(",group,size")
+    assert {row[0]: row[3] for row in rows} == {"0": "1", "1": "2", "2": "3"}
+
+
+def test_node_size_missing_on_some_nodes_raises(created_charts):
+    G = grouped_graph()
+    G.nodes["Luke"]["node_size"] = 30
+    with pytest.raises(ValueError, match="node_size"):
+        nx2dw().create_datawrapper_graph(G)
+
+
 def test_commas_in_names_are_escaped(created_charts):
     G = nx.Graph()
     G.add_edge("Solo, Han", "Chewbacca")
