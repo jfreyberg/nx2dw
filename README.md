@@ -34,6 +34,17 @@ Requires Python 3.10 or newer. Some NetworkX layouts (e.g. `kamada_kawai_layout`
 ## Customization
 
 You can customize the network by passing additional arguments to `create_datawrapper_graph`, such as the layout algorithm, node colors (one color, or one per node group) and edge styling.
+
+Some of the styling is read from attributes of the graph itself:
+
+- nodes: `node_group` (colored via `node_color={group: color}`) and `node_size` (a number, e.g. the node's degree; the largest node gets the size passed as `node_size`, the others are scaled down accordingly)
+- edges: `edge_width`, `edge_color` and `edge_opacity`
+
+```python
+nx.set_node_attributes(G, dict(G.degree()), "node_size")
+client.create_datawrapper_graph(G, node_size=25)
+```
+
 For details, see [the source code](https://github.com/jfreyberg/nx2dw/blob/main/nx2dw.py).
 Refer to the [example usage script](https://github.com/jfreyberg/nx2dw/blob/main/example.py) for more insights.
 After generating the network you can further customize and edit it in the Datawrapper editor.
